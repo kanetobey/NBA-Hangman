@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<!-- =========================================================
+     NBA HANGMAN — VERSION 2.0
+     New entry point. Open this file to play.
+     The 1.0 / 2.0 toggle (top right) switches between this
+     version and the untouched original (index.html) which is
+     loaded in an iframe so the original code stays pristine.
+     ========================================================= -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA Hangman 2.0</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏀</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="v2.css">
+</head>
+<body data-version="2">
+
+    <!-- Version toggle (top right) -->
+    <div class="version-toggle" role="group" aria-label="Switch game version">
+        <button id="vt-1" class="vt-btn" type="button">1.0</button>
+        <button id="vt-2" class="vt-btn active" type="button">2.0</button>
+    </div>
+
+    <!-- Version 1.0 — the untouched original game, shown in an iframe -->
+    <div id="v1-container" aria-hidden="true">
+        <iframe id="v1-frame" title="NBA Hangman — Original Version 1.0"></iframe>
+    </div>
+
+    <!-- Version 2.0 app -->
+    <div id="v2-app">
+        <header class="site-header">
+            <h1 class="logo">NBA <span>HANGMAN</span></h1>
+            <p class="tagline">Pick your hangman topic!</p>
+            <div class="topic-tabs" role="tablist" aria-label="Hangman topic">
+                <button class="topic-btn" id="tab-teams" data-mode="teams" type="button">
+                    <span class="topic-emoji">🏟️</span> NBA Teams
+                </button>
+                <button class="topic-btn" id="tab-players" data-mode="players" type="button">
+                    <span class="topic-emoji">⭐</span> All-Time NBA Players
+                </button>
+            </div>
+        </header>
+
+        <!-- Shown before a topic is picked -->
+        <section id="pregame" class="pregame">
+            <div class="pregame-card">
+                <div class="pregame-ball">🏀</div>
+                <p>Choose a topic above to tip off.</p>
+                <p class="pregame-sub">Guess the name before you pick up <strong>6 fouls</strong> — foul out and you lose the round. Type on your keyboard or tap the letters!</p>
+            </div>
+        </section>
+
+        <!-- Main game -->
+        <main class="layout hidden" id="game-layout">
+            <section class="game-card" id="game-card">
+                <div class="game-topbar">
+                    <span class="round-label" id="round-label"></span>
+                    <div class="foul-meter" aria-label="Fouls">
+                        <span class="foul-label">FOULS</span>
+                        <div class="foul-dots" id="foul-dots"></div>
+                    </div>
+                    <div class="top-actions">
+                        <button id="hint-btn" class="chip-btn" type="button" title="Get a hint">💡 Hint ×2</button>
+                        <button id="sound-btn" class="chip-btn icon-only" type="button" title="Toggle sound">🔊</button>
+                    </div>
+                </div>
+
+                <div class="court-row">
+                    <svg id="hangman-svg" viewBox="0 0 230 280" aria-hidden="true">
+                        <!-- floor -->
+                        <line class="frame" x1="12" y1="268" x2="218" y2="268"/>
+                        <!-- basketball on the floor -->
+                        <g class="floor-ball">
+                            <circle cx="196" cy="252" r="14"/>
+                            <path d="M182 252 h28 M196 238 v28 M186 242 q10 10 0 20 M206 242 q-10 10 0 20"/>
+                        </g>
+                        <!-- gallows / hoop pole -->
+                        <line class="frame" x1="52" y1="268" x2="52" y2="24"/>
+                        <line class="frame" x1="52" y1="24" x2="150" y2="24"/>
+                        <line class="frame rope" x1="150" y1="24" x2="150" y2="52"/>
+                        <!-- figure: 6 parts = 6 fouls -->
+                        <circle class="part" id="part-0" cx="150" cy="72" r="19"/>
+                        <line   class="part" id="part-1" x1="150" y1="91"  x2="150" y2="156"/>
+                        <line   class="part" id="part-2" x1="150" y1="108" x2="118" y2="134"/>
+                        <line   class="part" id="part-3" x1="150" y1="108" x2="182" y2="134"/>
+                        <line   class="part" id="part-4" x1="150" y1="156" x2="124" y2="196"/>
+                        <line   class="part" id="part-5" x1="150" y1="156" x2="176" y2="196"/>
+                    </svg>
+
+                    <div class="board-col">
+                        <div id="hint-text" class="hint-text hidden"></div>
+                        <div id="word-display" class="word-display" title="Tap here to type on mobile"></div>
+                        <button id="type-btn" class="chip-btn type-btn" type="button">⌨️ Tap to type</button>
+                    </div>
+                </div>
+
+                <div class="keyboard" id="keyboard"></div>
+
+                <div class="stats-bar">
+                    <div class="stat"><span class="stat-num" id="stat-wins">0</span><span class="stat-label">Wins</span></div>
+                    <div class="stat"><span class="stat-num" id="stat-losses">0</span><span class="stat-label">Losses</span></div>
+                    <div class="stat"><span class="stat-num" id="stat-streak">0</span><span class="stat-label">Streak</span></div>
+                    <div class="stat"><span class="stat-num" id="stat-points">0</span><span class="stat-label">Points</span></div>
+                </div>
+
+                <div class="game-buttons">
+                    <button id="new-game-btn" class="primary-btn" type="button">New Game</button>
+                    <button id="reset-stats-btn" class="ghost-btn" type="button">Reset Stats</button>
+                </div>
+            </section>
+
+            <aside class="history-panel">
+                <h2>Game Log</h2>
+                <p class="nohint-counter" id="nohint-counter">🧠 No-hint wins: 0</p>
+                <ul id="history-list"></ul>
+                <p class="history-empty" id="history-empty">Results from this session show up here.</p>
+            </aside>
+        </main>
+
+        <footer class="site-footer">
+            Copyright © Kane Tobey. All Rights Reserved.
+        </footer>
+    </div>
+
+    <!-- Win / Lose modal -->
+    <div class="modal-overlay hidden" id="modal">
+        <div class="modal-card" role="dialog" aria-modal="true">
+            <div class="modal-emoji" id="modal-emoji">🎉</div>
+            <h2 id="modal-title">BUCKETS!</h2>
+            <p id="modal-msg"></p>
+            <p class="modal-answer" id="modal-answer"></p>
+            <p class="modal-points" id="modal-points"></p>
+            <button id="modal-next-btn" class="primary-btn" type="button">Next Game&nbsp;↵</button>
+        </div>
+    </div>
+
+    <!-- Confetti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Hidden input so the soft keyboard opens on mobile -->
+    <input id="type-input" type="text" inputmode="text" autocomplete="off"
+           autocapitalize="none" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">
+
+    <script src="v2.js"></script>
+</body>
+</html>

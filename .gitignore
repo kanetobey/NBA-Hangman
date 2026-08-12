@@ -1,0 +1,6 @@
+# Generated deploy folder (rebuild with ./build-deploy.sh)
+deploy/
+
+# Local tool state
+.netlify/
+.claude/

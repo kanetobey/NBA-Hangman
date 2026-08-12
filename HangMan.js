@@ -1,3 +1,9 @@
+/* =========================================================
+   NBA HANGMAN — VERSION 1.0 (ORIGINAL)
+   This is the original code that Version 2.0 is based on.
+   Kept untouched for reference. Version 2.0 lives in v2.js.
+   ========================================================= */
+
 const words = ["Atlanta Hawks", "Boston Celtics", "Brooklyn Nets", "Charlotte Hornets", "Chicago Bulls",
     "Cleveland Cavaliers", "Dallas Mavericks", "Denver Nuggets", "Detroit Pistons", "Golden State Warriors", 
     "Houston Rockets", "Indiana Pacers", "Los Angeles Clippers", "Los Angeles Lakers", "Memphis Grizzlies", 
