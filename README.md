@@ -6,8 +6,8 @@ Guess the NBA player. Live at https://nbahangman.netlify.app
 
 ## Putting it live
 
-Run `./build-deploy.sh`, then upload the `deploy/` folder to Netlify. The live copy of 1.0 gets the
-crash log's tag there, so the original file stays as it was.
+Netlify runs `./build-deploy.sh` when `main` changes and publishes the `deploy/` folder it makes. The
+live copy of 1.0 gets the crash log's tag there, so the original file stays as it was.
 
 ## Crash log
 
@@ -20,4 +20,5 @@ Murder-Cycle repo: change it there, then copy it here.
 ## Change log
 
 - **2026-12-30**: Added the crash log: `signals.js`, its tag in `v2.html`, and a line in
-  `build-deploy.sh` for the live copy of 1.0. Added this README.
+  `build-deploy.sh` for the live copy of 1.0. Netlify now runs that script itself: `deploy/` isn't in
+  the repo, so its builds had nothing to publish. Added this README.
