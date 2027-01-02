@@ -167,7 +167,8 @@ try {
     if (saved && typeof saved === "object") stats = { ...stats, ...saved };
 } catch (e) { /* fresh start */ }
 
-let muted = localStorage.getItem(MUTE_KEY) === "1";
+let muted = false;
+try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { /* storage is blocked: sound on */ }
 
 const isGuessable = (ch) => /^[a-z0-9]$/.test(ch);
 
@@ -179,8 +180,13 @@ function shuffle(arr) {
     return arr;
 }
 
+// Some browsers block storage. The game still plays; it just can't remember.
+function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* nothing to save to */ }
+}
+
 function saveStats() {
-    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    store(STATS_KEY, JSON.stringify(stats));
 }
 
 /* ---------- Version toggle ---------- */
@@ -194,12 +200,26 @@ function setVersion(v) {
     }
 }
 
+// 1.0 sits on top of this page, so keys pressed there can still arrive here.
+const showingV2 = () => document.body.dataset.version === "2";
+
 els.vt1.addEventListener("click", () => setVersion("1"));
 els.vt2.addEventListener("click", () => setVersion("2"));
 
 /* ---------- Round lifecycle ---------- */
 
+// Leaving a round one miss from fouling out is a loss, whether by New Game or
+// by switching topic. Otherwise a streak never has to end.
+function countWalkAway() {
+    if (roundOver || fouls < MAX_FOULS - 1) return;
+    stats.losses++;
+    stats.streak = 0;
+    saveStats();
+    addHistory(current.n, false, 2 - hintsLeft);
+}
+
 function startRound(newMode) {
+    countWalkAway();
     mode = newMode;
     els.tabTeams.classList.toggle("active", mode === "teams");
     els.tabPlayers.classList.toggle("active", mode === "players");
@@ -258,6 +278,7 @@ function renderWord() {
     current.n.split(" ").forEach((word) => {
         const group = document.createElement("div");
         group.className = "word-group";
+        group.style.setProperty("--len", word.length); // long names shrink to fit
         word.split("").forEach((char) => {
             const tile = document.createElement("span");
             tile.className = "tile";
@@ -491,7 +512,7 @@ function addHistory(name, won, hintsUsed) {
 /* ---------- Typing (desktop + mobile) ---------- */
 
 document.addEventListener("keydown", (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!showingV2() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!els.modal.classList.contains("hidden")) {
         if (e.key === "Enter") { e.preventDefault(); nextRound(); }
         return;
@@ -515,7 +536,7 @@ els.wordDisplay.addEventListener("click", () => {
 
 els.typeInput.addEventListener("input", () => {
     const val = els.typeInput.value;
-    if (val) handleGuess(val[val.length - 1]);
+    if (val && showingV2()) handleGuess(val[val.length - 1]);
     els.typeInput.value = "";
 });
 
@@ -561,13 +582,14 @@ function renderSoundBtn() {
 
 els.soundBtn.addEventListener("click", () => {
     muted = !muted;
-    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+    store(MUTE_KEY, muted ? "1" : "0");
     renderSoundBtn();
 });
 
 /* ---------- Confetti ---------- */
 
 function launchConfetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const canvas = els.confettiCanvas;
     const ctx = canvas.getContext("2d");
     canvas.width = window.innerWidth;

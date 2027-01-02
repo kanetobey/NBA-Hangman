@@ -4,3 +4,6 @@ deploy/
 # Local tool state
 .netlify/
 .claude/
+
+# What the tests install
+tests/node_modules/
