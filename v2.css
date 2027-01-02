@@ -427,7 +427,7 @@ body[data-version="1"] .modal-overlay { display: none; }
 .vt-btn::before, .chip-btn::before, .kb-key::before { content: ""; position: absolute; }
 .vt-btn::before { inset: -8px 0; }
 .chip-btn::before { inset: -8px -4px; }
-.kb-key::before { inset: -4px; }
+.kb-key::before { inset: -5px; }
 .primary-btn, .ghost-btn, .topic-btn { min-height: 44px; }
 
 /* ---------- Keyboard ---------- */
@@ -740,7 +740,7 @@ body[data-version="1"] .modal-overlay { display: none; }
 
     .kb-key { width: 8vw; max-width: 34px; height: 44px; font-size: 15px; }
     .kb-row { gap: 4px; }
-    .kb-key::before { inset: -4px -2px; }
+    .kb-key::before { inset: -5px -3px; }
 
     .type-btn { display: inline-block; }
 
