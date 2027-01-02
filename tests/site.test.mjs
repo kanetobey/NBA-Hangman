@@ -39,7 +39,7 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       const ctx = await browser.newContext({ ...PHONE, ...options });
       if (setup) await ctx.addInitScript(setup, arg);
       const page = await ctx.newPage();
-      page.setDefaultTimeout(30_000);   // the first picture on a cold WebKit can take ten seconds
+      page.setDefaultTimeout(30_000);   // WebKit can be slow to start
       page.problems = [];
       page.on('pageerror', e => page.problems.push(e.message));
       page.on('console', m => { if (m.type() === 'error') page.problems.push(m.text()); });

@@ -4,8 +4,6 @@ name: checks
 on:
   pull_request:
   workflow_dispatch:
-  push:
-    branches: [claude/streak-storage-phone]
 permissions:
   contents: read
 jobs:
