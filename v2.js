@@ -160,12 +160,16 @@ let lost = false;
 
 const STATS_KEY = "nbaHangman2.stats";
 const MUTE_KEY = "nbaHangman2.muted";
+const ROUND_KEY = "nbaHangman2.round";
 
 let stats = { wins: 0, losses: 0, streak: 0, best: 0, points: 0, noHintWins: 0 };
-try {
-    const saved = JSON.parse(localStorage.getItem(STATS_KEY));
-    if (saved && typeof saved === "object") stats = { ...stats, ...saved };
-} catch (e) { /* fresh start */ }
+function loadStats() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STATS_KEY));
+        if (saved && typeof saved === "object") stats = { ...stats, ...saved };
+    } catch (e) { /* fresh start */ }
+}
+loadStats();
 
 let muted = false;
 try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) { /* storage is blocked: sound on */ }
@@ -221,11 +225,6 @@ function countWalkAway() {
 function startRound(newMode) {
     countWalkAway();
     mode = newMode;
-    els.tabTeams.classList.toggle("active", mode === "teams");
-    els.tabPlayers.classList.toggle("active", mode === "players");
-    els.pregame.classList.add("hidden");
-    els.layout.classList.remove("hidden");
-
     if (pools[mode].length === 0) {
         pools[mode] = shuffle([...MODE_INFO[mode].data]);
     }
@@ -237,9 +236,17 @@ function startRound(newMode) {
     hintsLeft = 2;
     roundOver = false;
     lost = false;
+    saveRound();
+    showRound();
+}
 
-    els.hintText.classList.add("hidden");
-    els.hintText.textContent = "";
+function showRound() {
+    els.tabTeams.classList.toggle("active", mode === "teams");
+    els.tabPlayers.classList.toggle("active", mode === "players");
+    els.pregame.classList.add("hidden");
+    els.layout.classList.remove("hidden");
+
+    renderScoutingReport();
     els.modal.classList.add("hidden");
 
     renderRoundLabel();
@@ -249,6 +256,59 @@ function startRound(newMode) {
     renderKeyboard();
     renderStats();
 }
+
+// The round being played is kept, so a refresh comes back to it with the same
+// fouls and hints. A refresh is no way out of a loss, and a phone that reloads
+// the page by itself costs nobody a streak.
+function saveRound() {
+    store(ROUND_KEY, JSON.stringify(roundOver ? null : {
+        mode, name: current.n, revealed: [...revealed], wrong: [...wrongSet], hintsLeft
+    }));
+}
+
+function resumeRound() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(ROUND_KEY)); } catch (e) { /* nothing to come back to */ }
+    if (!saved || !Object.keys(MODE_INFO).includes(saved.mode)) return false;
+    if (!Array.isArray(saved.revealed) || !Array.isArray(saved.wrong) || ![0, 1, 2].includes(saved.hintsLeft)) return false;
+    const data = MODE_INFO[saved.mode].data;
+    const pick = data.find((entry) => entry.n === saved.name);
+    if (!pick) return false;
+    const name = pick.n.toLowerCase();
+    const right = new Set(saved.revealed.filter((c) => isGuessable(c) && name.includes(c)));
+    const wrong = new Set(saved.wrong.filter((c) => isGuessable(c) && !name.includes(c)));
+    if (wrong.size >= MAX_FOULS || [...name].filter(isGuessable).every((c) => right.has(c))) return false;
+
+    mode = saved.mode;
+    pools[mode] = shuffle(data.filter((entry) => entry !== pick));
+    current = pick;
+    answer = name;
+    revealed = right;
+    wrongSet = wrong;
+    fouls = wrong.size;
+    hintsLeft = saved.hintsLeft;
+    roundOver = false;
+    lost = false;
+    showRound();
+    return true;
+}
+
+// Two tabs share one round and one set of stats. Otherwise a second tab could
+// foul out to learn the name, and the first could still win with it.
+window.addEventListener("storage", (e) => {
+    if (e.key === STATS_KEY) {
+        loadStats();
+        renderStats();
+    }
+    if (e.key === ROUND_KEY && !resumeRound()) {
+        roundOver = true;
+        els.modal.classList.add("hidden");
+        els.layout.classList.add("hidden");
+        els.pregame.classList.remove("hidden");
+        els.tabTeams.classList.remove("active");
+        els.tabPlayers.classList.remove("active");
+    }
+});
 
 function renderRoundLabel() {
     const info = MODE_INFO[mode];
@@ -366,6 +426,7 @@ function handleGuess(chRaw) {
     renderFouls();
     updateKeyboardStates();
     checkEnd();
+    saveRound();
 }
 
 function checkEnd() {
@@ -466,8 +527,7 @@ function useHint() {
     hintsLeft--;
     if (isFirstHint) {
         // Hint 1: scouting report (division / player info)
-        els.hintText.textContent = `📋 Scouting report: ${current.h}`;
-        els.hintText.classList.remove("hidden");
+        renderScoutingReport();
     } else {
         // Hint 2: reveal a random letter (no foul charged)
         const candidates = [...new Set([...answer].filter(isGuessable))]
@@ -482,6 +542,13 @@ function useHint() {
         }
     }
     renderHintBtn();
+    saveRound();
+}
+
+// Out from the first hint until the round is over.
+function renderScoutingReport() {
+    els.hintText.textContent = hintsLeft < 2 ? `📋 Scouting report: ${current.h}` : "";
+    els.hintText.classList.toggle("hidden", hintsLeft === 2);
 }
 
 /* ---------- History log ---------- */
@@ -651,4 +718,5 @@ els.resetStatsBtn.addEventListener("click", () => {
 
 renderSoundBtn();
 renderStats();
+resumeRound();
 setVersion("2");

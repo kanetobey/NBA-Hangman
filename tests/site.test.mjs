@@ -61,7 +61,7 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       assert.equal(await page.locator('.foul-dot.filled').count(), times);
     };
     const stat = (page, id) => page.evaluate(id => document.getElementById(id).textContent.replace(/\D/g, ''), id);
-    const withStreak = { setup: () => localStorage.setItem('nbaHangman2.stats', JSON.stringify({ wins: 7, losses: 2, streak: 3, best: 3, points: 900, noHintWins: 0 })) };
+    const withStreak = { setup: () => localStorage.getItem('nbaHangman2.stats') || localStorage.setItem('nbaHangman2.stats', JSON.stringify({ wins: 7, losses: 2, streak: 3, best: 3, points: 900, noHintWins: 0 })) };
 
     await t.test('loads, takes a guess and fits the screen, long names too', async () => {
       const page = await open();
@@ -114,6 +114,113 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       assert.equal(await stat(page, 'stat-losses'), '2');
     });
 
+    // What a player can see of a round, to compare before and after a refresh.
+    const round = page => page.evaluate(() => ({
+      name: current.n, tab: document.querySelector('.topic-btn.active')?.id,
+      fouls: document.querySelectorAll('.foul-dot.filled').length, body: document.querySelectorAll('[id^="part-"].show').length,
+      word: [...document.querySelectorAll('.tile')].map(t => t.textContent).join(''),
+      used: [...document.querySelectorAll('.kb-key:disabled')].map(k => k.dataset.key + (k.matches('.correct') ? '+' : '-')).join(' '),
+      hint: document.getElementById('hint-btn').textContent,
+      report: document.getElementById('hint-text').matches('.hidden') ? '' : document.getElementById('hint-text').textContent,
+    }));
+
+    for (const tab of ['#tab-teams', '#tab-players']) {
+      await t.test(`a refresh at five fouls comes back to the same round (${tab})`, async () => {
+        const page = await open(withStreak);
+        await page.click(tab);
+        await page.click(`[data-key="${await page.evaluate(() => [...answer].find(isGuessable))}"]`);
+        await foul(page, 5);
+        const was = await round(page);
+        for (let i = 0; i < 3; i++) await page.reload();
+        assert.deepEqual(await round(page), was);
+        assert.ok(await page.locator('#game-card').isVisible());
+        await fits(page, 'the round after a refresh');
+        // the refresh itself costs nothing
+        assert.equal(await stat(page, 'stat-streak'), '3');
+        assert.equal(await stat(page, 'stat-losses'), '2');
+        // and leaving the round still does
+        await page.click('#new-game-btn');
+        assert.equal(await stat(page, 'stat-streak'), '0');
+        assert.equal(await stat(page, 'stat-losses'), '3');
+        assert.notEqual(await page.evaluate(() => current.n), was.name);
+        await page.reload();
+        assert.equal(await stat(page, 'stat-losses'), '3');
+        assert.equal(await page.locator('.foul-dot.filled').count(), 0);
+        assert.deepEqual(page.problems, []);
+      });
+    }
+
+    await t.test('the sixth foul after a refresh is a loss, counted once', async () => {
+      const page = await open(withStreak);
+      await page.click('#tab-players');
+      await foul(page, 5);
+      await page.reload();
+      await page.click(`[data-key="${await page.evaluate(() => [...'qwertyuiopasdfghjklzxcvbnm'].find(c => !answer.includes(c) && !wrongSet.has(c)))}"]`);
+      assert.equal(await page.textContent('#modal-title'), 'FOULED OUT');
+      await page.reload();
+      assert.ok(await page.locator('#pregame').isVisible(), 'a finished round came back');
+      assert.equal(await stat(page, 'stat-losses'), '3');
+      assert.equal(await stat(page, 'stat-streak'), '0');
+    });
+
+    await t.test('a phone that reloads mid-round can still win it, hints and all', async () => {
+      const page = await open(withStreak);
+      await page.click('#tab-players');
+      await page.click('#hint-btn');
+      await foul(page, 2);
+      const was = await round(page);
+      await page.reload();
+      assert.deepEqual(await round(page), was);
+      assert.match(was.report, /Scouting report/);
+      await page.click('#hint-btn');
+      await page.reload();
+      assert.ok(await page.locator('#hint-btn').isDisabled(), 'a refresh gave a hint back');
+      assert.equal(await page.evaluate(() => revealed.size), 1);
+      await page.evaluate(() => { for (const c of new Set(answer)) handleGuess(c); });
+      await page.waitForSelector('#modal-next-btn');
+      assert.equal(await stat(page, 'stat-wins'), '8');
+      assert.equal(await stat(page, 'stat-streak'), '4');
+      await page.reload();
+      assert.equal(await stat(page, 'stat-wins'), '8');
+      assert.ok(await page.locator('#pregame').isVisible(), 'a finished round came back');
+      assert.deepEqual(page.problems, []);
+    });
+
+    await t.test('a second tab is no way out either', async () => {
+      const page = await open(withStreak);
+      await page.click('#tab-players');
+      await foul(page, 5);
+      const was = await round(page);
+      const other = await page.context().newPage();
+      await other.route(u => u.origin !== new URL(url).origin, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+      await other.goto(url);
+      assert.deepEqual(await round(other), was);
+      await other.evaluate(() => handleGuess([...'qwertyuiopasdfghjklzxcvbnm'].find(c => !answer.includes(c) && !wrongSet.has(c))));
+      await page.waitForFunction(() => !document.getElementById('pregame').matches('.hidden'));
+      await page.evaluate(() => { for (const c of new Set(answer)) handleGuess(c); });   // knows the name now
+      assert.equal(await stat(page, 'stat-wins'), '7');
+      assert.equal(await stat(page, 'stat-streak'), '0');
+      assert.equal(await stat(page, 'stat-losses'), '3');
+      // a round started in one tab shows up in the other
+      await page.click('#tab-teams');
+      const name = await page.evaluate(() => current.n);
+      await other.waitForFunction(name => current.n === name && !roundOver, name);
+      assert.ok(await other.locator('#modal').evaluate(m => m.matches('.hidden')));
+      assert.deepEqual(page.problems, []);
+    });
+
+    await t.test('a damaged saved round is thrown away', async () => {
+      for (const saved of ['{', 'null', '[]', '{"mode":"refs"}', '{"mode":"constructor","name":"x"}', '{"mode":"teams","name":"Nobody"}', '{"mode":"teams","name":"Miami Heat","revealed":5,"wrong":{},"hintsLeft":"9"}',
+        '{"mode":"teams","name":"Miami Heat","revealed":[],"wrong":["b","c","d","f","g","j"],"hintsLeft":2}']) {
+        const page = await open({ setup: saved => localStorage.setItem('nbaHangman2.round', saved), arg: saved });
+        assert.ok(await page.locator('#pregame').isVisible(), saved);
+        await page.click('#tab-teams');
+        assert.equal(await page.locator('.foul-dot.filled').count(), 0);
+        assert.deepEqual(page.problems, [], saved);
+        await page.context().close();
+      }
+    });
+
     await t.test('keys pressed in 1.0 do not guess in 2.0', async () => {
       const page = await open();
       await page.click('#tab-teams');
@@ -135,6 +242,8 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       await foul(page, 6);
       await page.click('#modal-next-btn');
       assert.equal(await stat(page, 'stat-losses'), '1');
+      await page.reload();
+      await page.click('#tab-players');
       assert.deepEqual(page.problems, []);
     });
 

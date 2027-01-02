@@ -25,6 +25,13 @@ Visitors only get `deploy/`, so the tests aren't on the site.
 
 ## Change log
 
+- **2027-01-02**: Refreshing the page in 2.0 now comes back to the same round: same name, letters, fouls
+  and hints. It used to drop the round, so a refresh at five fouls saved a streak that was about to
+  end. The refresh itself costs nothing, because phones reload pages by themselves. Leaving that round
+  with New Game or a switch of topic at five fouls is still a loss. The round is kept in the browser
+  with the stats (`nbaHangman2.round`) and goes when it ends. Two open tabs share one round and one
+  set of stats, so a second tab can't be used to learn the name. If the browser blocks storage, a refresh
+  still starts over, stats included.
 - **2027-01-01**: Fixes to 2.0 only. The original 1.0 files are unchanged.
   - A new game, or a switch of topic, at five fouls now counts as a loss and ends the streak. It used
     to keep it. The name goes in the Game Log. With four fouls or fewer, leaving a round is still free.
