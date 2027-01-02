@@ -33,7 +33,7 @@ Visitors only get `deploy/`, so the tests aren't on the site.
   - Phones: buttons take a tap across at least 44px, letter keys fill the gaps between them, the
     typing box no longer makes an iPhone zoom in, and the page height follows Safari's bars.
   - Long names such as "Gilgeous-Alexander" shrink to fit. They made the page scroll sideways.
-  - Devices set to less motion get no bouncing ball, pop-ups that slide or confetti.
+  - Devices set to less motion get no bouncing ball, sliding pop-ups or confetti.
   - Blur behind cards now works in older Safari. Added the tests.
 - **2026-12-30**: Added the crash log: `signals.js`, its tag in `v2.html`, and a line in
   `build-deploy.sh` for the live copy of 1.0. Netlify now runs that script itself: `deploy/` isn't in

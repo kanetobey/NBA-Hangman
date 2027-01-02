@@ -129,9 +129,9 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
 
     await t.test('plays with storage blocked', async () => {
       const page = await open({ setup: () => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }) });
+      await page.click('#tab-teams');
       await page.click('#sound-btn');
       assert.equal(await page.textContent('#sound-btn'), '🔇');
-      await page.click('#tab-teams');
       await foul(page, 6);
       await page.click('#modal-next-btn');
       assert.equal(await stat(page, 'stat-losses'), '1');
@@ -151,6 +151,7 @@ for (const [name, engine] of Object.entries({ webkit, chromium })) {
       }));
       assert.deepEqual(small, []);
       const gap = await page.evaluate(() => {
+        document.querySelector('[data-key="q"]').scrollIntoView({ block: 'center' });
         const [q, w] = ['q', 'w'].map(k => document.querySelector(`[data-key="${k}"]`).getBoundingClientRect());
         return document.elementFromPoint((q.right + w.left) / 2, q.top + 20).matches('.kb-key');
       });
